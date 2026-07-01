@@ -1,17 +1,34 @@
 /** REST API 客户端 */
 
 const BASE = '/api/v1'
+const TIMEOUT = 90000 // 90 秒超时（通过代理提取信息可能较慢）
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }))
-    throw new Error(err.detail || `请求失败: ${res.status}`)
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(new Error('请求超时（90秒），请检查网络或代理连接')), TIMEOUT)
+
+  try {
+    const res = await fetch(`${BASE}${path}`, {
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      ...options,
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }))
+      throw new Error(err.detail || `请求失败: ${res.status}`)
+    }
+    return res.json()
+  } catch (e: unknown) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error('请求超时（90秒），请检查网络或代理连接')
+    }
+    if (e instanceof TypeError && e.message.includes('fetch')) {
+      throw new Error('无法连接到后端服务，请确认服务已启动 (http://127.0.0.1:8765)')
+    }
+    throw e
+  } finally {
+    clearTimeout(timeoutId)
   }
-  return res.json()
 }
 
 export interface StatusResponse {

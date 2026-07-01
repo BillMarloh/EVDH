@@ -1,5 +1,6 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useDownloadStore } from '../stores/downloadStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import { Button } from '../components/ui/Button'
 import { Input, Textarea } from '../components/ui/Input'
 import { Card, CardHeader, CardContent } from '../components/ui/Card'
@@ -17,27 +18,35 @@ export function HomePage() {
     options, analyzeUrl, clearAnalysis,
     startDownload, setOptions,
   } = useDownloadStore()
+  const settings = useSettingsStore()
 
   const [url, setUrl] = useState('')
   const [selectedFormat, setSelectedFormat] = useState('')
   const [isDownloading, setIsDownloading] = useState(false)
   const [showTemplateBuilder, setShowTemplateBuilder] = useState(false)
 
+  // 加载设置
+  useEffect(() => { settings.loadSettings() }, [])
+
   const handleAnalyze = useCallback(async () => {
     const trimmed = url.trim()
     if (!trimmed) return
 
-    // 支持多行 URL
     const urls = trimmed.split('\n').filter(Boolean)
     if (urls.length === 0) return
 
-    // 设置输出模板
-    if (!options.format) {
-      setOptions({ format: selectedFormat || 'bv*+ba/b' })
+    // 自动附加默认代理
+    if (!options.proxy && settings.defaultProxy) {
+      setOptions({ proxy: settings.defaultProxy })
     }
 
-    await analyzeUrl(urls[0])
-  }, [url, selectedFormat, options.format])
+    console.log('[HomePage] 开始分析:', urls[0])
+    try {
+      await analyzeUrl(urls[0])
+    } catch (e: unknown) {
+      console.error('[HomePage] 分析失败:', e)
+    }
+  }, [url, analyzeUrl, options.proxy, settings.defaultProxy])
 
   const handleDownload = useCallback(async () => {
     const trimmed = url.trim()

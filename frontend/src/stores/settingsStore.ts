@@ -28,7 +28,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   confirmBeforeDownload: false,
   autoStartDownload: false,
   showNotifications: true,
-  defaultProxy: '',
+  defaultProxy: 'http://127.0.0.1:7897',
   ffmpegLocation: '',
   loaded: false,
 

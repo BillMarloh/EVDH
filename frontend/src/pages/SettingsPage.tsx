@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSettingsStore } from '../stores/settingsStore'
 import { Card, CardContent } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -9,6 +9,7 @@ import { Tabs, TabList, Tab, TabPanel } from '../components/ui/Tabs'
 
 export function SettingsPage() {
   const store = useSettingsStore()
+  const [activeTab, setActiveTab] = useState('general')
 
   useEffect(() => {
     store.loadSettings()
@@ -24,7 +25,7 @@ export function SettingsPage() {
       </div>
 
       <Card className="!p-0 overflow-hidden">
-        <Tabs value="general" onValueChange={() => {}}>
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
           <div className="px-5 pt-4">
             <TabList>
               <Tab value="general">通用</Tab>

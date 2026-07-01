@@ -114,9 +114,19 @@ async def extract_info(req: ExtractRequest):
         raise HTTPException(status_code=400, detail="请提供至少一个 URL")
 
     try:
-        options = map_options(req.options) if req.options else {}
-        return extractor_service.extract_info(req.urls[0], options)
+        import asyncio
+        loop = asyncio.get_event_loop()
+
+        # 在线程池中运行 yt-dlp 提取（避免阻塞事件循环）
+        def _extract():
+            options = map_options(req.options) if req.options else {}
+            return extractor_service.extract_info(req.urls[0], options)
+
+        result = await loop.run_in_executor(None, _extract)
+        return result
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"提取信息失败: {str(e)}")
 
 

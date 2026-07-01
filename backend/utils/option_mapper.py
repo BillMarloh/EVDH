@@ -1,4 +1,40 @@
 """UI 选项模型 → yt-dlp YoutubeDL 参数字典 的映射器"""
+import os
+import subprocess
+
+
+def _detect_system_proxy() -> str | None:
+    """自动检测系统代理地址"""
+    # 1. 检查环境变量
+    for var in ('HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy'):
+        val = os.environ.get(var)
+        if val:
+            return val
+
+    # 2. 快速端口扫描 + 代理验证
+    import socket
+    common_ports = [7897, 7890, 10809, 1080, 8118, 8888, 7891, 9090]
+    for port in common_ports:
+        # 先用 socket 快速检查端口是否开放
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(0.5)
+        if s.connect_ex(('127.0.0.1', port)) != 0:
+            s.close()
+            continue
+        s.close()
+        # 端口开放，验证是否为 HTTP 代理
+        host = f'http://127.0.0.1:{port}'
+        try:
+            import urllib.request
+            proxy_handler = urllib.request.ProxyHandler({'http': host, 'https': host})
+            opener = urllib.request.build_opener(proxy_handler)
+            opener.addheaders = [('User-Agent', 'yt-dlp')]
+            opener.open(urllib.request.Request('http://www.google.com', method='HEAD'), timeout=2)
+            return host
+        except Exception:
+            continue
+
+    return None
 
 
 def map_options(ui_opts) -> dict:
@@ -11,6 +47,12 @@ def map_options(ui_opts) -> dict:
         可直接传给 YoutubeDL.__init__() 的参数字典
     """
     opts = {}
+
+    # 自动检测代理（如果用户没有手动设置）
+    if not ui_opts.proxy:
+        detected = _detect_system_proxy()
+        if detected:
+            opts['proxy'] = detected
 
     # === 通用 ===
     if ui_opts.ignoreerrors:
